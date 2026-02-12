@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Desafios do Zé Coquinho</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @keyframes shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+        .animate-shimmer { animation: shimmer 2s infinite; }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="bg-sky-50 font-sans">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Componente de Ícone Auxiliar ---
+        const Icon = ({ name, size = 24, className = "" }) => {
+            useEffect(() => { if (window.lucide) window.lucide.createIcons(); }, []);
+            return <i data-lucide={name} style={{ width: size, height: size }} className={className}></i>;
+        };
+
+        // --- Mascote Zé Coquinho ---
+        const ZeCoquinhoIcon = ({ jumping }) => (
+            <div className={`transition-transform duration-300 ${jumping ? '-translate-y-4 scale-110' : ''}`}>
+                <svg width="80" height="80" viewBox="0 0 64 64" fill="none">
+                    <path d="M16 64C16 48 24 40 32 40C40 40 48 48 48 64" fill="#FACC15"/>
+                    <circle cx="32" cy="28" r="12" fill="#FDBA74"/>
+                    <circle cx="28" cy="26" r="2" fill="#451A03"/>
+                    <circle cx="36" cy="26" r="2" fill="#451A03"/>
+                    <path d="M27 30C27 30 30 34 37 30" stroke="#451A03" strokeWidth="2" strokeLinecap="round"/>
+                    <path d="M18 24C18 16 24 14 32 14C40 14 46 16 46 24L18 24Z" fill="#16A34A"/>
+                    <circle cx="45" cy="48" r="7" fill="#78350F"/>
+                </svg>
+            </div>
+        );
+
+        function App() {
+            const [role, setRole] = useState(null);
+            const [activeTab, setActiveTab] = useState('aprovacoes');
+            const [pin, setPin] = useState('');
+            const [jumping, setJumping] = useState(false);
+            const [fact, setFact] = useState("O cérebro cria novas ligações quando você aprende algo novo!");
+            
+            // Dados Persistentes
+            const [data, setData] = useState(() => {
+                const saved = localStorage.getItem('zecoquinho_v_final');
+                return saved ? JSON.parse(saved) : {
+                    coins: 0,
+                    rate: 10,
+                    tasks: [
+                        { id: 1, title: 'Arrumar a cama', reward: 10, status: 'todo' },
+                        { id: 2, title: 'Ler 15 páginas', reward: 20, status: 'todo' }
+                    ],
+                    wishlist: [{ id: 1, title: 'Livro Novo', price: 80 }]
+                };
+            });
+
+            const [apiKey, setApiKey] = useState(() => localStorage.getItem('ze_key') || '');
+
+            useEffect(() => { localStorage.setItem('zecoquinho_v_final', JSON.stringify(data)); }, [data]);
+            useEffect(() => { localStorage.setItem('ze_key', apiKey); }, [apiKey]);
+
+            // --- Lógica de IA ---
+            const getAiFact = async () => {
+                if (!apiKey) { setJumping(true); setTimeout(() => setJumping(false), 500); return; }
+                try {
+                    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ contents: [{ parts: [{ text: "Diga uma curiosidade científica curta para uma criança de 7 anos em 2 frases." }] }] })
+                    });
+                    const resData = await res.json();
+                    if (resData.candidates) setFact(resData.candidates[0].content.parts[0].text);
+                    setJumping(true); setTimeout(() => setJumping(false), 500);
+                } catch (e) { console.error(e); }
+            };
+
+            // --- TELAS ---
+
+            if (!role) return (
+                <div className="min-h-screen flex items-center justify-center bg-sky-100 p-4 text-center">
+                    <div className="bg-white p-8 rounded-3xl shadow-xl max-w-sm w-full border-t-8 border-yellow-400">
+                        <ZeCoquinhoIcon />
+                        <h1 className="text-3xl font-black mt-4 mb-8">Desafios do Zé Coquinho</h1>
+                        <button onClick={() => setRole('theo')} className="w-full bg-yellow-400 py-5 rounded-2xl font-bold text-xl mb-4 shadow-md active:scale-95 transition-transform flex items-center justify-center gap-2">
+                             Sou o Theo!
+                        </button>
+                        <button onClick={() => setRole('parents_login')} className="w-full bg-slate-100 py-4 rounded-2xl font-bold text-slate-500">Acesso aos Pais</button>
+                    </div>
+                </div>
+            );
+
+            if (role === 'parents_login') return (
+                <div className="min-h-screen flex items-center justify-center bg-slate-200 p-4">
+                    <div className="bg-white p-6 rounded-3xl shadow-lg w-full max-w-xs text-center">
+                        <h2 className="font-bold mb-4 uppercase tracking-widest text-slate-400">Senha dos Pais</h2>
+                        <input type="password" value={pin} onChange={e => setPin(e.target.value)} className="w-full border-2 p-3 rounded-xl text-center text-2xl mb-4" placeholder="****" maxLength={4} />
+                        <button onClick={() => { if(pin === '1234') setRole('parents'); }} className="w-full bg-indigo-600 text-white py-3 rounded-xl font-bold shadow-lg">Entrar</button>
+                    </div>
+                </div>
+            );
+
+            if (role === 'theo') return (
+                <div className="min-h-screen p-4 md:p-8">
+                    <div className="max-w-4xl mx-auto">
+                        <div className="flex justify-between items-center mb-6">
+                            <h1 className="text-2xl font-black text-slate-800">Laboratório do Theo</h1>
+                            <button onClick={() => setRole(null)} className="text-slate-400 font-bold bg-white px-4 py-2 rounded-xl shadow-sm">Sair</button>
+                        </div>
+                        <div className="grid md:grid-cols-3 gap-6">
+                            <div className="space-y-6">
+                                <div className="bg-green-100 p-6 rounded-3xl border-2 border-green-200">
+                                    <ZeCoquinhoIcon jumping={jumping} />
+                                    <p className="text-sm text-green-800 italic mt-4">"{fact}"</p>
+                                    <button onClick={getAiFact} className="mt-4 w-full bg-green-500 text-white py-3 rounded-xl font-bold shadow-md">Nova Curiosidade!</button>
+                                </div>
+                                <div className="bg-white p-6 rounded-3xl shadow-sm border text-center">
+                                    <p className="text-xs font-bold text-slate-400 uppercase">Minhas Moedas</p>
+                                    <div className="text-5xl font-black text-yellow-500">🪙 {data.coins}</div>
+                                    <p className="text-green-600 font-bold text-lg">R$ {(data.coins / data.rate).toFixed(2)}</p>
+                                </div>
+                            </div>
+                            <div className="md:col-span-2 bg-white p-6 rounded-3xl shadow-sm border min-h-[500px]">
+                                <h2 className="text-xl font-black mb-6">Minhas Missões</h2>
+                                <div className="space-y-4">
+                                    {data.tasks.map(t => (
+                                        <div key={t.id} className={`p-5 rounded-2xl border-2 ${t.status === 'todo' ? 'border-sky-100 bg-sky-50' : 'bg-slate-50 opacity-60'} flex justify-between items-center`}>
+                                            <div>
+                                                <p className="text-[10px] font-bold text-sky-400 uppercase tracking-widest">{t.reward} Moedas</p>
+                                                <p className="font-bold text-slate-800">{t.title}</p>
+                                            </div>
+                                            {t.status === 'todo' ? (
+                                                <button onClick={() => {
+                                                    const nt = data.tasks.map(x => x.id === t.id ? {...x, status: 'pending'} : x);
+                                                    setData({...data, tasks: nt});
+                                                }} className="bg-sky-500 text-white px-6 py-2 rounded-xl font-black shadow-md">FIZ!</button>
+                                            ) : <span className="text-amber-500 font-bold text-xs uppercase">Aguardando Aprovação</span>}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            // --- PAINEL PAIS ---
+            return (
+                <div className="min-h-screen p-4 md:p-8 font-sans">
+                    <div className="max-w-4xl mx-auto">
+                        <div className="flex justify-between items-center mb-8">
+                            <h1 className="text-2xl font-black flex items-center gap-2"><Icon name="shield-check" className="text-indigo-600" /> Painel dos Pais</h1>
+                            <button onClick={() => setRole(null)} className="p-2 text-slate-400 hover:text-red-500"><Icon name="log-out" /></button>
+                        </div>
+                        
+                        <div className="flex gap-2 mb-6 overflow-x-auto pb-2 scrollbar-hide">
+                            {['aprovacoes', 'tarefas', 'wishlist', 'config'].map(t => (
+                                <button key={t} onClick={() => setActiveTab(t)} className={`px-6 py-2 rounded-xl font-bold capitalize whitespace-nowrap transition-all ${activeTab === t ? 'bg-indigo-600 text-white shadow-lg' : 'bg-white text-slate-500 border'}`}>
+                                    {t === 'aprovacoes' ? `Aprovações (${data.tasks.filter(x => x.status === 'pending').length})` : t}
+                                </button>
+                            ))}
+                        </div>
+
+                        <div className="bg-white p-6 md:p-8 rounded-3xl shadow-sm border min-h-[400px]">
+                            {activeTab === 'aprovacoes' && (
+                                <div>
+                                    <h2 className="font-bold mb-4 text-slate-700">Missões para Aprovar</h2>
+                                    {data.tasks.filter(t => t.status === 'pending').length === 0 ? <p className="text-center py-20 text-slate-300">Nada pendente.</p> :
+                                        data.tasks.filter(t => t.status === 'pending').map(t => (
+                                            <div key={t.id} className="p-4 border rounded-2xl mb-3 flex justify-between items-center bg-indigo-50/50">
+                                                <span className="font-bold text-slate-700">{t.title}</span>
+                                                <button onClick={() => {
+                                                    const nt = data.tasks.map(x => x.id === t.id ? {...x, status: 'todo'} : x);
+                                                    setData({...data, coins: data.coins + t.reward, tasks: nt});
+                                                }} className="bg-green-500 text-white px-4 py-2 rounded-xl font-bold shadow-md">Aprovar e Pagar</button>
+                                            </div>
+                                        ))
+                                    }
+                                </div>
+                            )}
+
+                            {activeTab === 'tarefas' && (
+                                <div>
+                                    <div className="flex justify-between mb-4">
+                                        <h2 className="font-bold">Missões Ativas</h2>
+                                        <button onClick={() => {
+                                            const name = prompt("Nome da tarefa:");
+                                            if(name) {
+                                                const nt = { id: Date.now(), title: name, reward: 10, status: 'todo' };
+                                                setData({...data, tasks: [...data.tasks, nt]});
+                                            }
+                                        }} className="bg-indigo-600 text-white px-4 py-2 rounded-xl font-bold text-sm">+ Criar Missão</button>
+                                    </div>
+                                    {data.tasks.map(t => (
+                                        <div key={t.id} className="flex justify-between items-center p-3 border-b">
+                                            <span>{t.title} ({t.reward} moedas)</span>
+                                            <button onClick={() => setData({...data, tasks: data.tasks.filter(x => x.id !== t.id)})} className="text-red-300 hover:text-red-500"><Icon name="trash-2" size={18} /></button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+
+                            {activeTab === 'wishlist' && (
+                                <div>
+                                    <h2 className="font-bold mb-4">Desejos do Theo</h2>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        {data.wishlist.map(w => (
+                                            <div key={w.id} className="p-4 bg-pink-50 border border-pink-100 rounded-2xl flex justify-between items-center">
+                                                <div>
+                                                    <p className="font-bold text-pink-800">{w.title}</p>
+                                                    <p className="text-2xl font-black text-pink-600">R$ {w.price.toFixed(2)}</p>
+                                                    <p className="text-[10px] text-pink-400 uppercase font-bold">Meta: {w.price * data.rate} Moedas</p>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {activeTab === 'config' && (
+                                <div className="max-w-md space-y-6">
+                                    <div className="p-5 bg-slate-50 rounded-2xl border">
+                                        <label className="block text-sm font-bold mb-1">Conversão de Valor</label>
+                                        <p className="text-xs text-slate-400 mb-3">Quantas moedas valem R$ 1,00?</p>
+                                        <div className="flex items-center gap-3">
+                                            <input type="number" value={data.rate} onChange={e => setData({...data, rate: Number(e.target.value)})} className="w-24 border-2 p-2 rounded-xl font-bold text-center" />
+                                            <span className="font-bold text-slate-400">= R$ 1,00</span>
+                                        </div>
+                                    </div>
+                                    <div className="p-5 bg-purple-50 rounded-2xl border border-purple-100">
+                                        <label className="block text-sm font-bold text-purple-800 mb-2">Chave API Gemini</label>
+                                        <input type="password" value={apiKey} onChange={e => setApiKey(e.target.value)} className="w-full border-2 p-3 rounded-xl outline-none focus:border-purple-400" placeholder="Cole sua chave aqui" />
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
